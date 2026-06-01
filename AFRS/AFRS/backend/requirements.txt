@@ -1,0 +1,38 @@
+# --- Core Data & ML ---
+numpy
+pandas
+sentence-transformers
+huggingface-hub[inference]
+vaderSentiment==3.3.2 # Keeping pinned version
+
+# --- Web Framework & Server ---
+fastapi
+uvicorn[standard]
+
+# --- Database & Vector DB ---
+sqlalchemy
+pymysql
+qdrant-client
+
+# --- Background Tasks ---
+celery[redis]
+gevent # For Windows worker pool
+
+# --- Web Scraping & APIs ---
+praw==7.8.1 # Keeping pinned version
+google-api-python-client
+serpapi
+requests
+httpx # Dependency for API clients
+slowapi
+
+# --- Authentication ---
+clerk-sdk-python
+
+# --- Reporting ---
+fpdf2
+Jinja2 # Often needed by PDF/templating libs
+
+# --- Utilities ---
+python-dotenv
+tqdm

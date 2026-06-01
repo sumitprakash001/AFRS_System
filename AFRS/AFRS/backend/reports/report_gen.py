@@ -1,0 +1,110 @@
+import os
+import traceback
+from datetime import datetime
+from fpdf import FPDF
+
+from backend.llm.engine import InsightEngine
+from backend.reports.email_sender import send_email
+from backend.celery_app import celery
+
+
+# 📄 Custom PDF class
+class PDF(FPDF):
+    def header(self):
+        self.set_font('DejaVu', 'B', 12)
+        self.cell(0, 10, 'AFRS_System Summary Report', 0, 1, 'C')
+        self.ln(5)
+
+
+@celery.task
+def generate_and_email_report_task(product_id: int, recipient_email: str, product_name: str):
+    print(f"Starting PDF report generation for product: {product_name} (ID: {product_id})...")
+    pdf_file = None
+
+    try:
+        engine = InsightEngine()
+
+        report_sections = {
+            "Overall Summary": "Provide a brief, high-level summary of the overall customer sentiment.",
+            "Positive Themes (Pros)": "What are the most common positive themes or pros mentioned in the feedback? Use bullet points.",
+            "Negative Themes (Cons & Criticisms)": "What are the most common negative themes, criticisms, or cons? Use bullet points.",
+            "Feature Requests & Suggestions": "Are there any specific feature requests or suggestions for improvement? If none, say 'No specific feature requests found'."
+        }
+
+        report_content = {}
+
+        # 🔹 Generate AI content
+        for i, (title, question) in enumerate(report_sections.items()):
+            print(f"\n--- Generating Section ({i+1}/{len(report_sections)}): {title} ---")
+
+            try:
+                response = "".join(engine.answer_question(question, product_id, product_name))
+
+                if not response or not response.strip():
+                    print(f"WARNING: Empty response for {title}")
+                    response = "No significant insights found."
+
+                report_content[title] = response
+
+            except Exception as e:
+                print(f"ERROR in section {title}")
+                traceback.print_exc()
+                report_content[title] = f"Error generating this section: {e}"
+
+        # 🔹 PDF setup
+        pdf = PDF()
+
+        # ✅ Load Unicode fonts (LOCAL FILES)
+        pdf.add_font("DejaVu", "", "backend/fonts/DejaVuSans.ttf", uni=True)
+        pdf.add_font("DejaVu", "B", "backend/fonts/DejaVuSans-Bold.ttf", uni=True)
+
+        pdf.add_page()
+
+        # 🔹 Title
+        pdf.set_font('DejaVu', 'B', 22)
+        pdf.cell(0, 15, product_name, 0, 1, 'C')
+
+        # 🔹 Date
+        pdf.set_font('DejaVu', '', 11)
+        pdf.cell(0, 10, f"Generated on: {datetime.now().strftime('%Y-%m-%d')}", 0, 1, 'C')
+
+        pdf.ln(8)
+
+        # 🔹 Content sections
+        for title, content in report_content.items():
+            pdf.set_font('DejaVu', 'B', 14)
+            pdf.cell(0, 10, title, 0, 1)
+
+            pdf.set_font('DejaVu', '', 11)
+            pdf.multi_cell(0, 7, content)
+
+            pdf.ln(4)
+
+        # 🔹 Save PDF
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        pdf_file = f"AFRS_System_Report_{product_id}_{timestamp}.pdf"
+
+        pdf.output(pdf_file)
+        print(f"PDF generated: {pdf_file}")
+
+        # 🔹 Send email
+        subject = f"AFRS_System Report for {product_name}"
+        body = f"""
+        <html>
+            <body>
+                <h2>Your Report is Ready</h2>
+                <p>Attached is your AI-generated report for <b>{product_name}</b>.</p>
+            </body>
+        </html>
+        """
+
+        send_email(subject, body, recipient_email, pdf_file)
+
+    except Exception as e:
+        print(f"FATAL ERROR: {e}")
+
+    finally:
+        # 🔹 Cleanup
+        if pdf_file and os.path.exists(pdf_file):
+            os.remove(pdf_file)
+            print(f"Deleted temp file: {pdf_file}")
