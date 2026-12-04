@@ -1,6 +1,6 @@
 // src/components/ui/Header.tsx
 import Link from 'next/link';
-import { SignedIn, SignedOut, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 
 export default function Header() {
   return (
@@ -10,7 +10,7 @@ export default function Header() {
            AFRS_System 🧞
         </Link>
         <div className="flex items-center space-x-4">
-          <SignedOut>
+          <Show when="signed-out">
             <SignInButton mode="modal">
               <button className="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded">
                 Sign In
@@ -21,13 +21,13 @@ export default function Header() {
                 Sign Up
               </button>
             </SignUpButton>
-          </SignedOut>
-          <SignedIn>
+          </Show>
+          <Show when="signed-in">
             <Link href="/dashboard" className="hover:text-gray-300">
               Dashboard
             </Link>
-            <UserButton afterSignOutUrl="/" />
-          </SignedIn>
+            <UserButton />
+          </Show>
         </div>
       </nav>
     </header>

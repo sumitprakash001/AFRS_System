@@ -1,6 +1,6 @@
 // src/app/page.tsx
 import Link from 'next/link';
-import { SignedIn, SignedOut } from '@clerk/nextjs';
+import { Show } from '@clerk/nextjs';
 
 export default function HomePage() {
   return (
@@ -10,7 +10,7 @@ export default function HomePage() {
         Get AI-powered insights from customer feedback across the web.
       </p>
       <div>
-        <SignedOut>
+        <Show when="signed-out">
           <Link href="/sign-in">
             <button className="bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded mr-4">
               Sign In to Get Started
@@ -21,14 +21,14 @@ export default function HomePage() {
               Sign Up
             </button>
           </Link>
-        </SignedOut>
-        <SignedIn>
+        </Show>
+        <Show when="signed-in">
           <Link href="/dashboard">
             <button className="bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded">
               Go to Dashboard
             </button>
           </Link>
-        </SignedIn>
+        </Show>
       </div>
     </div>
   );
