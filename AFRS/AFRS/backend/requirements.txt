@@ -2,7 +2,7 @@
 numpy
 pandas
 sentence-transformers
-huggingface-hub[inference]
+huggingface-hub
 vaderSentiment==3.3.2 # Keeping pinned version
 
 # --- Web Framework & Server ---
@@ -12,7 +12,8 @@ uvicorn[standard]
 # --- Database & Vector DB ---
 sqlalchemy
 pymysql
-qdrant-client
+cryptography  # needed by pymysql for MySQL 8 / cloud (Aiven) auth
+qdrant-client>=1.10
 
 # --- Background Tasks ---
 celery[redis]
@@ -21,13 +22,13 @@ gevent # For Windows worker pool
 # --- Web Scraping & APIs ---
 praw==7.8.1 # Keeping pinned version
 google-api-python-client
-serpapi
+google-search-results  # provides 'from serpapi import GoogleSearch'
 requests
 httpx # Dependency for API clients
 slowapi
 
 # --- Authentication ---
-clerk-sdk-python
+clerk-backend-api  # provides 'clerk_backend_api' used in api/auth.py
 
 # --- Reporting ---
 fpdf2

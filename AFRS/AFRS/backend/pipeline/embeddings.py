@@ -4,7 +4,7 @@ from sentence_transformers import SentenceTransformer
 hf_token = os.getenv("HF_API_KEY") or os.getenv("HF_TOKEN")
 
 try:
-    model = SentenceTransformer('all-MiniLM-L6-v2', use_auth_token=hf_token)
+    model = SentenceTransformer('all-MiniLM-L6-v2', token=hf_token)
 except Exception as e:
     raise RuntimeError(f"Failed to load embedding model: {e}")
 

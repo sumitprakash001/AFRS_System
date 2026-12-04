@@ -1,6 +1,5 @@
 import os
 import googleapiclient.discovery
-from youtube_transcript_api import YouTubeTranscriptApi
 from datetime import datetime
 
 YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY")

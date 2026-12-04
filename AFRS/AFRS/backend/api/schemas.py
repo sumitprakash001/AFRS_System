@@ -14,7 +14,7 @@ class ScraperConfig(ScraperConfigBase):
     product_id: int
 
     class Config:
-        orm_mode = True # For SQLAlchemy compatibility (use from_attributes = True in Pydantic v2)
+        from_attributes = True
 
 # --- Product Schemas ---
 class ProductCreate(BaseModel):
@@ -32,4 +32,4 @@ class Product(BaseModel):
     config: Optional[ScraperConfig] = None
 
     class Config:
-        orm_mode = True # For SQLAlchemy compatibility (use from_attributes = True in Pydantic v2)
+        from_attributes = True

@@ -85,9 +85,9 @@ class InsightEngine:
             print("STEP 1: Query processed successfully.")
 
             print(f"STEP 2: Searching Qdrant for product_id {product_id}...")
-            search_results = self.qdrant_client.search(
+            search_results = self.qdrant_client.query_points(
                 collection_name=self.collection_name,
-                query_vector=query_vector,
+                query=query_vector,
                 query_filter=models.Filter(
                     must=[
                         models.FieldCondition(
@@ -98,7 +98,7 @@ class InsightEngine:
                 ),
                 limit=100, 
                 with_payload=True
-            )
+            ).points
             print("STEP 2: Qdrant search complete.")
 
             if not search_results:

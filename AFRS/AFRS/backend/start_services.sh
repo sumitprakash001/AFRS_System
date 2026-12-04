@@ -7,4 +7,4 @@ celery -A backend.celery_app worker --loglevel=INFO -P gevent -c 10 &
 
 echo "Starting FastAPI API Server..."
 # This command also works now
-uvicorn backend.api.main:app --host 0.0.0.0 --port $PORT
+uvicorn backend.api.main:app --host 0.0.0.0 --port ${PORT:-8000}
