@@ -313,10 +313,93 @@ async def email_product_report(
     if not recipient:
         raise HTTPException(status_code=500, detail="Server recipient email not configured.")
 
+    report = models.Report(product_id=product_id, status="generating")
+    db.add(report)
+    db.commit()
+    db.refresh(report)
+
     generate_and_email_report_task.delay(
         product_id=product_id,
         recipient_email=recipient,
-        product_name=str(product.name)
+        product_name=str(product.name),
+        report_id=report.id
     )
 
-    return {"message": "Report generation task queued. It will be sent to the configured email shortly."}
+    return {
+        "status": "queued",
+        "report_id": report.id,
+        "message": "Report generation started. You can view it on the website or wait for the email."
+    }
+
+
+# --- Report Viewing Endpoints ---
+
+def _get_owned_product(db: Session, product_id: int, owner_id: str):
+    product = db.query(models.Product).filter(
+        models.Product.id == product_id,
+        models.Product.owner_id == owner_id
+    ).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found or access denied")
+    return product
+
+def _report_out(report: models.Report, product_name: str) -> schemas.Report:
+    return schemas.Report(
+        id=report.id,
+        product_id=report.product_id,
+        status=report.status,
+        created_at=report.created_at,
+        product_name=product_name,
+        sections=report.sections,
+        error=report.error,
+    )
+
+@app.get("/products/{product_id}/reports", response_model=List[schemas.ReportSummary])
+@limiter.limit("60/minute")
+async def list_reports(
+    request: Request,
+    product_id: int,
+    db: Session = Depends(get_db),
+    owner_id: str = Depends(get_current_user_id)
+):
+    """Lists a product's saved reports, newest first."""
+    _get_owned_product(db, product_id, owner_id)
+    return db.query(models.Report).filter(
+        models.Report.product_id == product_id
+    ).order_by(models.Report.id.desc()).limit(20).all()
+
+@app.get("/products/{product_id}/reports/latest", response_model=schemas.Report)
+@limiter.limit("60/minute")
+async def latest_report(
+    request: Request,
+    product_id: int,
+    db: Session = Depends(get_db),
+    owner_id: str = Depends(get_current_user_id)
+):
+    """Returns the newest report for a product."""
+    product = _get_owned_product(db, product_id, owner_id)
+    report = db.query(models.Report).filter(
+        models.Report.product_id == product_id
+    ).order_by(models.Report.id.desc()).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="No report yet. Click 'Generate & Email Report' first.")
+    return _report_out(report, str(product.name))
+
+@app.get("/products/{product_id}/reports/{report_id}", response_model=schemas.Report)
+@limiter.limit("60/minute")
+async def get_report(
+    request: Request,
+    product_id: int,
+    report_id: int,
+    db: Session = Depends(get_db),
+    owner_id: str = Depends(get_current_user_id)
+):
+    """Returns one saved report."""
+    product = _get_owned_product(db, product_id, owner_id)
+    report = db.query(models.Report).filter(
+        models.Report.id == report_id,
+        models.Report.product_id == product_id
+    ).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+    return _report_out(report, str(product.name))

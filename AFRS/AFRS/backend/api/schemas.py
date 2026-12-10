@@ -1,6 +1,7 @@
 # backend/api/schemas.py
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from datetime import datetime
+from typing import Dict, List, Optional
 
 # --- Scraper Config Schemas ---
 class ScraperConfigBase(BaseModel):
@@ -33,3 +34,19 @@ class Product(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# --- Report Schemas ---
+class ReportSummary(BaseModel):
+    id: int
+    product_id: int
+    status: str
+    created_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+class Report(ReportSummary):
+    product_name: str
+    sections: Optional[Dict[str, str]] = None
+    error: Optional[str] = None

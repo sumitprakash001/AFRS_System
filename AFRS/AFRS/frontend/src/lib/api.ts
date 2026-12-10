@@ -82,3 +82,39 @@ export const triggerEmailReport = async (productId: number, token: string): Prom
   });
   return response.data;
 };
+
+// --- Report Endpoints ---
+
+export interface ReportSummary {
+  id: number;
+  product_id: number;
+  status: 'generating' | 'ready' | 'failed' | string;
+  created_at?: string | null;
+}
+
+export interface ReportResponse extends ReportSummary {
+  product_name: string;
+  sections?: Record<string, string> | null;
+  error?: string | null;
+}
+
+export const getLatestReport = async (productId: number, token: string): Promise<ReportResponse> => {
+  const response = await apiClient.get<ReportResponse>(`/products/${productId}/reports/latest`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};
+
+export const getReport = async (productId: number, reportId: number, token: string): Promise<ReportResponse> => {
+  const response = await apiClient.get<ReportResponse>(`/products/${productId}/reports/${reportId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};
+
+export const listReports = async (productId: number, token: string): Promise<ReportSummary[]> => {
+  const response = await apiClient.get<ReportSummary[]>(`/products/${productId}/reports`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};

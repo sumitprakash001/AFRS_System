@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@clerk/nextjs';
 import { getProducts, triggerIngestion, triggerEmailReport, deleteProduct, TaskQueueResponse, ProductResponse } from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -57,7 +58,7 @@ export default function ProductList({ refreshTrigger, onRefreshNeeded }: { refre
       if (actionName === 'Ingestion') {
           successMessage += " Scraping may take several minutes.";
       } else if (actionName === 'Report Generation') {
-          successMessage += " Check your email in a few minutes.";
+          successMessage += " Click 'View Report' to watch it, or check your email in a few minutes.";
       }
       toast.success(successMessage, { id: loadingToastId, duration: 5000 }) // Use toast for success
     } catch (err) {
@@ -145,6 +146,13 @@ export default function ProductList({ refreshTrigger, onRefreshNeeded }: { refre
                        </span>
                    ) : 'Generate & Email Report'}
                  </button>
+                 {/* --- View Report Button --- */}
+                 <Link
+                   href={`/dashboard/products/${product.id}/report`}
+                   className="py-1 px-3 border border-transparent text-sm font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 w-full sm:w-auto text-center"
+                 >
+                   View Report
+                 </Link>
                  {/* --- Delete Button --- */}
                  <button
                   onClick={() => handleDelete(product.id, product.name)}
