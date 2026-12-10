@@ -1,4 +1,5 @@
 import os
+import re
 import traceback
 from datetime import datetime
 from fpdf import FPDF
@@ -6,6 +7,21 @@ from fpdf import FPDF
 from backend.llm.engine import InsightEngine
 from backend.reports.email_sender import send_email
 from backend.celery_app import celery
+
+
+def clean_markdown(text: str) -> str:
+    """Turn the AI's Markdown into text the PDF can show nicely.
+    Keeps **bold** (rendered by fpdf2's markdown mode), removes the rest."""
+    lines = []
+    for line in text.splitlines():
+        line = re.sub(r"^\s*#{1,6}\s*", "", line)          # headings -> plain text
+        line = re.sub(r"^(\s*)[-*]\s+", r"\1• ", line)     # "- item" -> "• item"
+        line = line.replace("__", "").replace("`", "")      # underline/code marks
+        line = re.sub(r"(?<!\*)\*(?!\*)", "", line)         # single * (italics)
+        if line.count("**") % 2:                            # unmatched ** would break bold
+            line = line.replace("**", "")
+        lines.append(line.rstrip())
+    return "\n".join(lines).strip()
 
 
 # 📄 Custom PDF class
@@ -76,7 +92,7 @@ def generate_and_email_report_task(product_id: int, recipient_email: str, produc
             pdf.cell(0, 10, title, 0, 1)
 
             pdf.set_font('DejaVu', '', 11)
-            pdf.multi_cell(0, 7, content)
+            pdf.multi_cell(0, 7, clean_markdown(content), markdown=True)
 
             pdf.ln(4)
 
