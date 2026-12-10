@@ -27,28 +27,29 @@ class QdrantDB:
         self._initialize_collection()
 
     def _initialize_collection(self):
-        try:
-            self.client.get_collection(collection_name=self.collection_name)
-        except Exception:
-            self.client.recreate_collection(
-                collection_name=self.collection_name,
-                vectors_config=models.VectorParams(
-                    size=VECTOR_DIMENSION,
-                    distance=models.Distance.COSINE
-                ),
-            )
-            # --- ADD THE NEW INDEX HERE ---
-            self.client.create_payload_index(
-                collection_name=self.collection_name,
-                field_name="product_id",
-                field_schema=models.PayloadSchemaType.INTEGER
-            )
-            # --- KEEP THE OLD INDEX AS WELL ---
-            self.client.create_payload_index(
-                collection_name=self.collection_name,
-                field_name="source",
-                field_schema=models.PayloadSchemaType.KEYWORD
-            )
+        # Only create the collection if it really does not exist.
+        # (Never delete it: a short network error must not wipe saved data.)
+        # If Qdrant can't be reached, this raises and the task stops safely.
+        if self.client.collection_exists(collection_name=self.collection_name):
+            return
+        print(f"Creating Qdrant collection '{self.collection_name}'...")
+        self.client.create_collection(
+            collection_name=self.collection_name,
+            vectors_config=models.VectorParams(
+                size=VECTOR_DIMENSION,
+                distance=models.Distance.COSINE
+            ),
+        )
+        self.client.create_payload_index(
+            collection_name=self.collection_name,
+            field_name="product_id",
+            field_schema=models.PayloadSchemaType.INTEGER
+        )
+        self.client.create_payload_index(
+            collection_name=self.collection_name,
+            field_name="source",
+            field_schema=models.PayloadSchemaType.KEYWORD
+        )
 
     def upsert_feedback(self, item: Dict) -> Optional[str]:
         content = item.get("content")
