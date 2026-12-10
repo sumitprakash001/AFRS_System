@@ -25,6 +25,7 @@ google-api-python-client
 google-search-results  # provides 'from serpapi import GoogleSearch'
 requests
 httpx # Dependency for API clients
+openai # Client for Groq (free LLM API)
 slowapi
 
 # --- Authentication ---
