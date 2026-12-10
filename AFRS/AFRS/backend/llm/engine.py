@@ -7,6 +7,30 @@ from qdrant_client import QdrantClient, models
 from backend.pipeline.sentiment import analyze_sentiment
 from backend.pipeline.embeddings import get_embedding
 
+def _is_connection_error(e: Exception) -> bool:
+    """True for short network problems that are worth retrying."""
+    msg = str(e).lower()
+    return any(k in msg for k in (
+        "getaddrinfo", "name or service not known", "temporary failure in name resolution",
+        "connection reset", "connection aborted", "connecterror", "connection error",
+        "timed out", "timeout", "remote end closed", "server disconnected",
+    )) or isinstance(e, (ConnectionError, TimeoutError))
+
+
+def _with_retry(action, what: str, attempts: int = 3):
+    """Run action(); on a network error wait a little and try again."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return action()
+        except Exception as e:
+            if attempt < attempts and _is_connection_error(e):
+                wait = 3 * attempt
+                print(f"Network problem during {what} ({e}). Retrying in {wait}s...")
+                time.sleep(wait)
+                continue
+            raise
+
+
 class InsightEngine:
     def __init__(self):
         qdrant_url = os.getenv("QDRANT_URL")
@@ -99,7 +123,7 @@ class InsightEngine:
             print("STEP 1: Query processed successfully.")
 
             print(f"STEP 2: Searching Qdrant for product_id {product_id}...")
-            search_results = self.qdrant_client.query_points(
+            search_results = _with_retry(lambda: self.qdrant_client.query_points(
                 collection_name=self.collection_name,
                 query=query_vector,
                 query_filter=models.Filter(
@@ -110,9 +134,9 @@ class InsightEngine:
                         )
                     ]
                 ),
-                limit=100, 
+                limit=100,
                 with_payload=True
-            ).points
+            ).points, "Qdrant search")
             print("STEP 2: Qdrant search complete.")
 
             if not search_results:
@@ -204,6 +228,11 @@ Your Answer:"""
                     if attempt < 3 and ("429" in msg or "rate limit" in msg or "rate_limit" in msg):
                         wait = 30 * (attempt + 1)
                         print(f"Rate limit reached, waiting {wait}s before retrying (attempt {attempt + 2}/4)...")
+                        time.sleep(wait)
+                        continue
+                    if attempt < 3 and _is_connection_error(e):
+                        wait = 3 * (attempt + 1)
+                        print(f"Network problem calling the AI ({e}). Retrying in {wait}s...")
                         time.sleep(wait)
                         continue
                     raise

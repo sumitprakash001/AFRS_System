@@ -12,6 +12,7 @@ class User(Base):
 
 class Product(Base):
     __tablename__ = 'products'
+    __table_args__ = {'sqlite_autoincrement': True}  # never reuse IDs of deleted products
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(255), index=True, nullable=False)
     owner_id = Column(String(255), ForeignKey('users.id'), nullable=False, index=True)

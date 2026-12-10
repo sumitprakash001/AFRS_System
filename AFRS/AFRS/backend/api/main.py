@@ -8,6 +8,7 @@ from fastapi import FastAPI, Depends, HTTPException, status, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from qdrant_client import models as models_qdrant
 from typing import List, Optional
 
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -230,6 +231,27 @@ async def delete_product(
 
     if db_product is None:
         raise HTTPException(status_code=404, detail="Product not found or access denied")
+
+    # Also remove this product's scraped comments, so a new product that
+    # later gets the same ID does not show this product's data.
+    try:
+        insight_engine.qdrant_client.delete(
+            collection_name=insight_engine.collection_name,
+            points_selector=models_qdrant.FilterSelector(
+                filter=models_qdrant.Filter(must=[
+                    models_qdrant.FieldCondition(
+                        key="product_id",
+                        match=models_qdrant.MatchValue(value=product_id)
+                    )
+                ])
+            ),
+        )
+    except Exception as e:
+        print(f"Could not delete Qdrant data for product {product_id}: {e}")
+        raise HTTPException(
+            status_code=503,
+            detail="Could not reach the feedback database to delete this product's data. Check your internet and try again."
+        )
 
     db.delete(db_product)
     db.commit()
