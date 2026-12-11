@@ -98,83 +98,97 @@ export default function ProductList({ refreshTrigger, onRefreshNeeded }: { refre
   };
 
 
-  if (isLoading) return <p>Loading products...</p>;
-  if (error && products.length === 0) return <p className="text-red-500">Error loading products: {error}</p>;
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        {[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50" />)}
+      </div>
+    );
+  }
+  if (error && products.length === 0) {
+    return <p className="rounded-xl bg-red-50 px-4 py-3 text-red-600 ring-1 ring-red-100">Error loading products: {error}</p>;
+  }
+
+  const btn = "inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-white shadow-md transition hover:opacity-90 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0";
 
   return (
     <div>
-      {/* General action error display (optional) */}
-      {/* {error && <p className="text-red-500 mb-4 text-sm">Last Action Error: {error}</p>} */}
-
       {products.length === 0 ? (
-        <p>You haven&apos;t added any products yet.</p>
+        <div className="rounded-2xl border-2 border-dashed border-purple-200 bg-gradient-to-br from-indigo-50/60 to-pink-50/60 p-10 text-center">
+          <p className="text-4xl">📦</p>
+          <p className="mt-2 font-semibold text-indigo-950">No products yet</p>
+          <p className="text-sm text-indigo-900/60">Add your first product using the form to get started.</p>
+        </div>
       ) : (
         <ul className="space-y-4">
-          {products.map((product) => (
-            <li key={product.id} className="p-4 border rounded-md shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-              <span className="font-medium mb-2 sm:mb-0 break-all text-black">{product.name} (ID: {product.id})</span>
-              {/* Action Buttons Group */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto flex-shrink-0">
-                 <button
-                   onClick={() => handleQueueAction(triggerIngestion, product.id, 'Ingestion', setScrapeLoading)}
-                   disabled={scrapeLoading[product.id] || reportLoading[product.id] || deleteLoading[product.id]} // Disable if any action is running
-                   className="py-1 px-3 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
-                 >
-                   {/* Show spinner if this specific action is loading */}
-                   {scrapeLoading[product.id] ? (
-                       <span className="flex items-center justify-center">
-                           <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                           </svg>
-                           Queuing...
-                       </span>
-                   ) : 'Scrape Data'}
-                 </button>
-                 <button
-                  onClick={() => handleQueueAction(triggerEmailReport, product.id, 'Report Generation', setReportLoading)}
-                   disabled={scrapeLoading[product.id] || reportLoading[product.id] || deleteLoading[product.id]}
-                   className="py-1 px-3 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
-                 >
-                   {reportLoading[product.id] ? (
-                        <span className="flex items-center justify-center">
-                           <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                           </svg>
-                           Queuing...
-                       </span>
-                   ) : 'Generate & Email Report'}
-                 </button>
-                 {/* --- View Report Button --- */}
-                 <Link
-                   href={`/dashboard/products/${product.id}/report`}
-                   className="py-1 px-3 border border-transparent text-sm font-medium rounded-md text-white bg-purple-600 hover:bg-purple-700 w-full sm:w-auto text-center"
-                 >
-                   View Report
-                 </Link>
-                 {/* --- Delete Button --- */}
-                 <button
-                  onClick={() => handleDelete(product.id, product.name)}
-                   disabled={scrapeLoading[product.id] || reportLoading[product.id] || deleteLoading[product.id]}
-                   className="py-1 px-3 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
-                 >
-                     {deleteLoading[product.id] ? (
-                         <span className="flex items-center justify-center">
-                            <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                            Deleting...
-                        </span>
-                    ) : 'Delete'}
-                 </button>
-                 {/* --- End Delete Button --- */}
-              </div>
-            </li>
-          ))}
+          {products.map((product, index) => {
+            const busy = scrapeLoading[product.id] || reportLoading[product.id] || deleteLoading[product.id];
+            const keywords = product.config?.youtube_keywords ?? [];
+            const avatarColors = ['from-sky-400 to-indigo-500', 'from-purple-500 to-fuchsia-500', 'from-pink-500 to-orange-400', 'from-emerald-400 to-teal-500'];
+            return (
+              <li
+                key={product.id}
+                className="rounded-2xl bg-white p-4 shadow-md shadow-indigo-100 ring-1 ring-indigo-50 transition hover:shadow-lg hover:shadow-purple-100"
+              >
+                <div className="flex items-start gap-3">
+                  <span className={`grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-gradient-to-br ${avatarColors[index % avatarColors.length]} text-lg font-bold text-white shadow`}>
+                    {product.name.charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-indigo-950 break-words">{product.name}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600">ID #{product.id}</span>
+                      {keywords.slice(0, 4).map((k) => (
+                        <span key={k} className="rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-600">{k}</span>
+                      ))}
+                      {keywords.length > 4 && <span className="text-xs text-indigo-900/50">+{keywords.length - 4} more</span>}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                  <button
+                    onClick={() => handleQueueAction(triggerIngestion, product.id, 'Ingestion', setScrapeLoading)}
+                    disabled={busy}
+                    className={`${btn} bg-gradient-to-r from-sky-500 to-indigo-500`}
+                  >
+                    {scrapeLoading[product.id] ? <><Spinner /> Queuing...</> : 'Scrape Data'}
+                  </button>
+                  <button
+                    onClick={() => handleQueueAction(triggerEmailReport, product.id, 'Report Generation', setReportLoading)}
+                    disabled={busy}
+                    className={`${btn} bg-gradient-to-r from-emerald-500 to-teal-500`}
+                  >
+                    {reportLoading[product.id] ? <><Spinner /> Queuing...</> : 'Generate & Email Report'}
+                  </button>
+                  <Link
+                    href={`/dashboard/products/${product.id}/report`}
+                    className={`${btn} bg-gradient-to-r from-purple-500 to-pink-500`}
+                  >
+                    View Report
+                  </Link>
+                  <button
+                    onClick={() => handleDelete(product.id, product.name)}
+                    disabled={busy}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-red-600 ring-1 ring-red-200 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {deleteLoading[product.id] ? <><Spinner /> Deleting...</> : 'Delete'}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
+  );
+}
+
+function Spinner() {
+  return (
+    <svg className="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+    </svg>
   );
 }

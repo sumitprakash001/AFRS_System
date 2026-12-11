@@ -26,7 +26,7 @@ export default function RootLayout({
         <body className={`${inter.variable} font-sans antialiased`}>
           <Header />
           <Toaster position="bottom-center" /> {/* Add Toaster component */}
-          <main className="container mx-auto p-4">
+          <main className="container mx-auto px-4 py-8 sm:py-10">
             {children}
           </main>
         </body>

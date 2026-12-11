@@ -82,43 +82,43 @@ export default function AddProductForm({ onProductAdded }: AddProductFormProps) 
     }
   };
 
+  const inputClass =
+    "block w-full rounded-xl border border-indigo-100 bg-white px-3.5 py-2.5 text-sm text-indigo-950 placeholder-indigo-300 shadow-sm outline-none transition focus:border-purple-400 focus:ring-4 focus:ring-purple-100";
+  const labelClass = "block text-sm font-semibold text-indigo-950 mb-1.5";
+  const hintClass = "font-normal text-indigo-900/50";
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Product Name Input */}
       <div>
-        <label htmlFor="productName" className="block text-sm font-medium text-gray-900 mb-1">
-          Product Name
-        </label>
+        <label htmlFor="productName" className={labelClass}>Product Name</label>
         <input
           type="text"
           id="productName"
           value={productName}
           onChange={(e) => setProductName(e.target.value)}
           required
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 text-gray-900 placeholder-gray-500"
-          placeholder="e.g., Sony WH-1000XM5"
+          className={inputClass}
+          placeholder="e.g., Oppo Enco Buds3 Pro"
         />
       </div>
 
-      {/* Search Query Input */}
       <div>
-        <label htmlFor="searchQuery" className="block text-sm font-medium text-gray-900 mb-1">
-          Search Query (Optional - uses name if blank)
+        <label htmlFor="searchQuery" className={labelClass}>
+          Search Query <span className={hintClass}>(optional, uses name if blank)</span>
         </label>
         <input
           type="text"
           id="searchQuery"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 text-gray-900 placeholder-gray-500"
-          placeholder="e.g., Sony WH-1000XM5 review issues"
+          className={inputClass}
+          placeholder="e.g., Oppo Enco Buds3 Pro review"
         />
       </div>
 
-      {/* YouTube Keywords Input */}
       <div>
-        <label htmlFor="youtubeKeywords" className="block text-sm font-medium text-gray-900 mb-1">
-          YouTube Keywords (comma-separated)
+        <label htmlFor="youtubeKeywords" className={labelClass}>
+          YouTube Keywords <span className={hintClass}>(comma-separated)</span>
         </label>
         <input
           type="text"
@@ -126,37 +126,33 @@ export default function AddProductForm({ onProductAdded }: AddProductFormProps) 
           value={youtubeKeywords}
           onChange={(e) => setYoutubeKeywords(e.target.value)}
           required
-          placeholder="e.g., performance, battery, comfort issue, noise cancelling"
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 text-gray-900 placeholder-gray-500"
+          placeholder="e.g., battery, sound, bass, comfort"
+          className={inputClass}
         />
       </div>
 
-      {/* Reddit Subreddits Input */}
-       <div>
-        <label htmlFor="redditSubreddits" className="block text-sm font-medium text-gray-900 mb-1">
-          Reddit Subreddits (comma-separated [no r/])
+      <div>
+        <label htmlFor="redditSubreddits" className={labelClass}>
+          Reddit Subreddits <span className={hintClass}>(optional, no r/)</span>
         </label>
         <input
           type="text"
           id="redditSubreddits"
           value={redditSubreddits}
           onChange={(e) => setRedditSubreddits(e.target.value)}
-          required
-          placeholder="e.g., headphones, sony, HeadphoneAdvice"
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 text-gray-900 placeholder-gray-500"
+          placeholder="e.g., headphones, earbuds"
+          className={inputClass}
         />
       </div>
 
-      {/* Display error message if needed */}
-      {error && <p className="text-red-600 text-sm">{error}</p>}
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 ring-1 ring-red-100">{error}</p>}
 
-      {/* Submit Button */}
       <button
         type="submit"
         disabled={isLoading}
-        className="w-full inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="w-full rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 py-3 text-sm font-bold text-white shadow-lg shadow-purple-200 transition hover:opacity-90 hover:shadow-purple-300 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {isLoading ? 'Adding...' : 'Add Product'}
+        {isLoading ? 'Adding...' : '+ Add Product'}
       </button>
     </form>
   );
