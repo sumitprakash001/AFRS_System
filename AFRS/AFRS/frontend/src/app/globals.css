@@ -1,40 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #faf8ff;
-  --foreground: #1e1b4b;
+  --background: #f1f5f9; /* slate-100 */
+  --foreground: #0f172a; /* slate-900 */
 }
 
 body {
   min-height: 100vh;
+  background: var(--background);
   color: var(--foreground);
   font-family: var(--font-inter), Arial, Helvetica, sans-serif;
-  /* Soft colourful gradient background */
-  background:
-    radial-gradient(circle at 8% 0%, #e0e7ff 0, transparent 38%),
-    radial-gradient(circle at 95% 8%, #fce7f3 0, transparent 36%),
-    radial-gradient(circle at 50% 100%, #ede9fe 0, transparent 45%),
-    var(--background);
-  background-attachment: fixed;
-}
-
-/* Animated gradient text used for headings */
-.text-gradient {
-  background: linear-gradient(90deg, #6366f1, #a855f7, #ec4899, #6366f1);
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: gradient-shift 8s ease infinite;
-}
-
-@keyframes gradient-shift {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .text-gradient { animation: none; }
 }
 
 @media print {

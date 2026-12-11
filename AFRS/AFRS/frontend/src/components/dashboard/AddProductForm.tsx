@@ -83,77 +83,81 @@ export default function AddProductForm({ onProductAdded }: AddProductFormProps) 
   };
 
   const inputClass =
-    "block w-full rounded-xl border border-indigo-100 bg-white px-3.5 py-2.5 text-sm text-indigo-950 placeholder-indigo-300 shadow-sm outline-none transition focus:border-purple-400 focus:ring-4 focus:ring-purple-100";
-  const labelClass = "block text-sm font-semibold text-indigo-950 mb-1.5";
-  const hintClass = "font-normal text-indigo-900/50";
+    "block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200";
+  const labelClass = "block text-sm font-medium text-slate-800 mb-1.5";
+  const hintClass = "font-normal text-slate-500";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div>
-        <label htmlFor="productName" className={labelClass}>Product Name</label>
-        <input
-          type="text"
-          id="productName"
-          value={productName}
-          onChange={(e) => setProductName(e.target.value)}
-          required
-          className={inputClass}
-          placeholder="e.g., Oppo Enco Buds3 Pro"
-        />
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <div className="grid gap-5 md:grid-cols-2">
+        <div>
+          <label htmlFor="productName" className={labelClass}>Product name</label>
+          <input
+            type="text"
+            id="productName"
+            value={productName}
+            onChange={(e) => setProductName(e.target.value)}
+            required
+            className={inputClass}
+            placeholder="e.g., Oppo Enco Buds3 Pro"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="searchQuery" className={labelClass}>
+            Search query <span className={hintClass}>(optional)</span>
+          </label>
+          <input
+            type="text"
+            id="searchQuery"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className={inputClass}
+            placeholder="Uses the product name if empty"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="youtubeKeywords" className={labelClass}>
+            YouTube keywords <span className={hintClass}>(comma-separated)</span>
+          </label>
+          <input
+            type="text"
+            id="youtubeKeywords"
+            value={youtubeKeywords}
+            onChange={(e) => setYoutubeKeywords(e.target.value)}
+            required
+            placeholder="e.g., battery, sound, comfort"
+            className={inputClass}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="redditSubreddits" className={labelClass}>
+            Reddit subreddits <span className={hintClass}>(optional, no r/)</span>
+          </label>
+          <input
+            type="text"
+            id="redditSubreddits"
+            value={redditSubreddits}
+            onChange={(e) => setRedditSubreddits(e.target.value)}
+            placeholder="e.g., headphones, earbuds"
+            className={inputClass}
+          />
+        </div>
       </div>
 
-      <div>
-        <label htmlFor="searchQuery" className={labelClass}>
-          Search Query <span className={hintClass}>(optional, uses name if blank)</span>
-        </label>
-        <input
-          type="text"
-          id="searchQuery"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className={inputClass}
-          placeholder="e.g., Oppo Enco Buds3 Pro review"
-        />
+      {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isLoading ? 'Adding...' : 'Add product'}
+        </button>
       </div>
-
-      <div>
-        <label htmlFor="youtubeKeywords" className={labelClass}>
-          YouTube Keywords <span className={hintClass}>(comma-separated)</span>
-        </label>
-        <input
-          type="text"
-          id="youtubeKeywords"
-          value={youtubeKeywords}
-          onChange={(e) => setYoutubeKeywords(e.target.value)}
-          required
-          placeholder="e.g., battery, sound, bass, comfort"
-          className={inputClass}
-        />
-      </div>
-
-      <div>
-        <label htmlFor="redditSubreddits" className={labelClass}>
-          Reddit Subreddits <span className={hintClass}>(optional, no r/)</span>
-        </label>
-        <input
-          type="text"
-          id="redditSubreddits"
-          value={redditSubreddits}
-          onChange={(e) => setRedditSubreddits(e.target.value)}
-          placeholder="e.g., headphones, earbuds"
-          className={inputClass}
-        />
-      </div>
-
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 ring-1 ring-red-100">{error}</p>}
-
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="w-full rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 py-3 text-sm font-bold text-white shadow-lg shadow-purple-200 transition hover:opacity-90 hover:shadow-purple-300 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {isLoading ? 'Adding...' : '+ Add Product'}
-      </button>
     </form>
   );
 }

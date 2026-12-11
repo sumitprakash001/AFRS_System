@@ -8,7 +8,7 @@ import toast from 'react-hot-toast';
 
 type ActionFunction = (id: number, token: string) => Promise<TaskQueueResponse>;
 
-export default function ProductList({ refreshTrigger, onRefreshNeeded }: { refreshTrigger: number, onRefreshNeeded: () => void }) {
+export default function ProductList({ refreshTrigger, onRefreshNeeded, onAddClick }: { refreshTrigger: number, onRefreshNeeded: () => void, onAddClick?: () => void }) {
   const { getToken, isLoaded } = useAuth();
   const [products, setProducts] = useState<ProductResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -100,86 +100,113 @@ export default function ProductList({ refreshTrigger, onRefreshNeeded }: { refre
 
   if (isLoading) {
     return (
-      <div className="space-y-3">
-        {[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-pink-50" />)}
+      <div className="divide-y divide-slate-100">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center gap-4 px-6 py-4">
+            <div className="h-9 w-9 animate-pulse rounded-lg bg-slate-200" />
+            <div className="h-4 w-1/3 animate-pulse rounded bg-slate-200" />
+          </div>
+        ))}
       </div>
     );
   }
   if (error && products.length === 0) {
-    return <p className="rounded-xl bg-red-50 px-4 py-3 text-red-600 ring-1 ring-red-100">Error loading products: {error}</p>;
+    return <p className="m-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">Error loading products: {error}</p>;
   }
 
-  const btn = "inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-white shadow-md transition hover:opacity-90 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0";
+  if (products.length === 0) {
+    return (
+      <div className="px-6 py-14 text-center">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-indigo-50 text-indigo-600">
+          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20 7l-8-4-8 4m16 0v10l-8 4m8-14l-8 4m0 10L4 17V7m8 14V11M4 7l8 4" strokeLinejoin="round" /></svg>
+        </div>
+        <p className="mt-3 font-semibold text-slate-900">No products yet</p>
+        <p className="text-sm text-slate-500">Add your first product to start collecting feedback.</p>
+        {onAddClick && (
+          <button onClick={onAddClick} className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+            Add product
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const outlineBtn = "inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
     <div>
-      {products.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-purple-200 bg-gradient-to-br from-indigo-50/60 to-pink-50/60 p-10 text-center">
-          <p className="text-4xl">📦</p>
-          <p className="mt-2 font-semibold text-indigo-950">No products yet</p>
-          <p className="text-sm text-indigo-900/60">Add your first product using the form to get started.</p>
-        </div>
-      ) : (
-        <ul className="space-y-4">
-          {products.map((product, index) => {
-            const busy = scrapeLoading[product.id] || reportLoading[product.id] || deleteLoading[product.id];
-            const keywords = product.config?.youtube_keywords ?? [];
-            const avatarColors = ['from-sky-400 to-indigo-500', 'from-purple-500 to-fuchsia-500', 'from-pink-500 to-orange-400', 'from-emerald-400 to-teal-500'];
-            return (
-              <li
-                key={product.id}
-                className="rounded-2xl bg-white p-4 shadow-md shadow-indigo-100 ring-1 ring-indigo-50 transition hover:shadow-lg hover:shadow-purple-100"
-              >
-                <div className="flex items-start gap-3">
-                  <span className={`grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-gradient-to-br ${avatarColors[index % avatarColors.length]} text-lg font-bold text-white shadow`}>
-                    {product.name.charAt(0).toUpperCase()}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-indigo-950 break-words">{product.name}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600">ID #{product.id}</span>
-                      {keywords.slice(0, 4).map((k) => (
-                        <span key={k} className="rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-600">{k}</span>
-                      ))}
-                      {keywords.length > 4 && <span className="text-xs text-indigo-900/50">+{keywords.length - 4} more</span>}
-                    </div>
-                  </div>
-                </div>
+      {/* Column titles (desktop) */}
+      <div className="hidden grid-cols-12 gap-4 border-b border-slate-200 bg-slate-50 px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 md:grid">
+        <div className="col-span-4">Product</div>
+        <div className="col-span-3">Keywords</div>
+        <div className="col-span-5 text-right">Actions</div>
+      </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-                  <button
-                    onClick={() => handleQueueAction(triggerIngestion, product.id, 'Ingestion', setScrapeLoading)}
-                    disabled={busy}
-                    className={`${btn} bg-gradient-to-r from-sky-500 to-indigo-500`}
-                  >
-                    {scrapeLoading[product.id] ? <><Spinner /> Queuing...</> : 'Scrape Data'}
-                  </button>
-                  <button
-                    onClick={() => handleQueueAction(triggerEmailReport, product.id, 'Report Generation', setReportLoading)}
-                    disabled={busy}
-                    className={`${btn} bg-gradient-to-r from-emerald-500 to-teal-500`}
-                  >
-                    {reportLoading[product.id] ? <><Spinner /> Queuing...</> : 'Generate & Email Report'}
-                  </button>
-                  <Link
-                    href={`/dashboard/products/${product.id}/report`}
-                    className={`${btn} bg-gradient-to-r from-purple-500 to-pink-500`}
-                  >
-                    View Report
-                  </Link>
-                  <button
-                    onClick={() => handleDelete(product.id, product.name)}
-                    disabled={busy}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-red-600 ring-1 ring-red-200 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {deleteLoading[product.id] ? <><Spinner /> Deleting...</> : 'Delete'}
-                  </button>
+      <ul className="divide-y divide-slate-100">
+        {products.map((product) => {
+          const busy = scrapeLoading[product.id] || reportLoading[product.id] || deleteLoading[product.id];
+          const keywords = product.config?.youtube_keywords ?? [];
+          return (
+            <li key={product.id} className="grid gap-3 px-6 py-4 transition-colors hover:bg-slate-50 md:grid-cols-12 md:items-center md:gap-4">
+              {/* Product */}
+              <div className="flex items-center gap-3 md:col-span-4 min-w-0">
+                <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg bg-slate-900 text-sm font-bold text-white">
+                  {product.name.charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="font-semibold text-slate-900 break-words">{product.name}</p>
+                  <p className="text-xs text-slate-500">ID #{product.id}</p>
                 </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              </div>
+
+              {/* Keywords */}
+              <div className="flex flex-wrap gap-1.5 md:col-span-3">
+                {keywords.length === 0 && <span className="text-sm text-slate-400">—</span>}
+                {keywords.slice(0, 3).map((k) => (
+                  <span key={k} className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{k}</span>
+                ))}
+                {keywords.length > 3 && <span className="text-xs text-slate-500 self-center">+{keywords.length - 3}</span>}
+              </div>
+
+              {/* Actions */}
+              <div className="flex flex-wrap gap-2 md:col-span-5 md:justify-end">
+                <button
+                  onClick={() => handleQueueAction(triggerIngestion, product.id, 'Ingestion', setScrapeLoading)}
+                  disabled={busy}
+                  className={outlineBtn}
+                  title="Collect customer comments"
+                >
+                  {scrapeLoading[product.id] ? <><Spinner /> Queuing</> : 'Scrape'}
+                </button>
+                <button
+                  onClick={() => handleQueueAction(triggerEmailReport, product.id, 'Report Generation', setReportLoading)}
+                  disabled={busy}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  title="Generate the AI report and email it"
+                >
+                  {reportLoading[product.id] ? <><Spinner /> Queuing</> : 'Generate report'}
+                </button>
+                <Link href={`/dashboard/products/${product.id}/report`} className={outlineBtn}>
+                  View report
+                </Link>
+                <button
+                  onClick={() => handleDelete(product.id, product.name)}
+                  disabled={busy}
+                  className="inline-flex items-center justify-center rounded-lg border border-transparent p-1.5 text-slate-400 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  title="Delete product"
+                  aria-label={`Delete ${product.name}`}
+                >
+                  {deleteLoading[product.id] ? <Spinner /> : (
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                      <path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
