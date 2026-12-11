@@ -131,6 +131,42 @@ async def create_product(
     db.refresh(new_product)
     return new_product
 
+@app.get("/stats")
+@limiter.limit("60/minute")
+async def get_stats(
+    request: Request,
+    db: Session = Depends(get_db),
+    owner_id: str = Depends(get_current_user_id)
+):
+    """Numbers for the dashboard: products, saved comments and reports."""
+    product_ids = [p.id for p in db.query(models.Product.id).filter(models.Product.owner_id == owner_id).all()]
+
+    reports_q = db.query(models.Report).filter(models.Report.product_id.in_(product_ids)) if product_ids else None
+    reports_count = reports_q.count() if reports_q is not None else 0
+    last_report = reports_q.order_by(models.Report.id.desc()).first() if reports_q is not None else None
+
+    comments = 0
+    if product_ids:
+        try:
+            comments = insight_engine.qdrant_client.count(
+                collection_name=insight_engine.collection_name,
+                count_filter=models_qdrant.Filter(must=[
+                    models_qdrant.FieldCondition(key="product_id", match=models_qdrant.MatchAny(any=product_ids))
+                ]),
+                exact=True,
+            ).count
+        except Exception as e:
+            print(f"Could not count comments in Qdrant: {e}")
+            comments = None  # shown as "—" on the website
+
+    return {
+        "products": len(product_ids),
+        "comments": comments,
+        "reports": reports_count,
+        "last_report_at": last_report.created_at if last_report else None,
+    }
+
+
 @app.get("/products", response_model=List[schemas.Product])
 @limiter.limit("60/minute")
 async def read_products(

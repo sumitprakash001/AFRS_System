@@ -7,7 +7,7 @@ function renderInline(text: string): ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return <strong key={i} className="font-semibold text-gray-900">{part.slice(2, -2)}</strong>;
+      return <strong key={i} className="font-semibold text-stone-900">{part.slice(2, -2)}</strong>;
     }
     // Drop leftover single * used for italics
     return <Fragment key={i}>{part.replace(/(?<!\*)\*(?!\*)/g, '')}</Fragment>;
@@ -40,13 +40,13 @@ export default function MarkdownText({ text }: { text: string }) {
       const [head, ...body] = rows;
       blocks.push(
         <div key={blocks.length} className="overflow-x-auto my-3">
-          <table className="min-w-full text-sm border border-gray-200">
-            <thead className="bg-gray-50">
-              <tr>{head.map((c, j) => <th key={j} className="px-3 py-2 text-left font-semibold border-b border-gray-200">{renderInline(c)}</th>)}</tr>
+          <table className="min-w-full text-sm border border-stone-200">
+            <thead className="bg-stone-50">
+              <tr>{head.map((c, j) => <th key={j} className="px-3 py-2 text-left font-semibold border-b border-stone-200">{renderInline(c)}</th>)}</tr>
             </thead>
             <tbody>
               {body.map((r, k) => (
-                <tr key={k} className="border-b border-gray-200 last:border-0">
+                <tr key={k} className="border-b border-stone-200 last:border-0">
                   {r.map((c, j) => <td key={j} className="px-3 py-2 align-top">{renderInline(c)}</td>)}
                 </tr>
               ))}
@@ -60,7 +60,7 @@ export default function MarkdownText({ text }: { text: string }) {
     // Heading
     const heading = trimmed.match(/^#{1,6}\s+(.*)$/);
     if (heading) {
-      blocks.push(<h4 key={blocks.length} className="font-semibold text-gray-900 mt-4 mb-1">{renderInline(heading[1])}</h4>);
+      blocks.push(<h4 key={blocks.length} className="font-semibold text-stone-900 mt-4 mb-1">{renderInline(heading[1])}</h4>);
       i++;
       continue;
     }
@@ -107,5 +107,5 @@ export default function MarkdownText({ text }: { text: string }) {
     blocks.push(<p key={blocks.length} className="my-2 leading-relaxed">{renderInline(para.join(' '))}</p>);
   }
 
-  return <div className="text-gray-700">{blocks}</div>;
+  return <div className="text-stone-700">{blocks}</div>;
 }

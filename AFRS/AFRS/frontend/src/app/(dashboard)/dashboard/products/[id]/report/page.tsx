@@ -74,13 +74,13 @@ export default function ReportPage() {
   return (
     <div className="max-w-4xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6 print:hidden">
-        <Link href="/dashboard" className="text-sm text-blue-600 hover:underline">← Back to Dashboard</Link>
+        <Link href="/dashboard" className="text-sm font-medium text-stone-600 hover:text-orange-600">← Back to Dashboard</Link>
         <div className="flex items-center gap-2">
           {history.length > 1 && (
             <select
               value={selectedId ?? ''}
               onChange={(e) => pickReport(e.target.value)}
-              className="border rounded-md px-2 py-1 text-sm bg-white text-gray-800"
+              className="rounded border border-stone-300 bg-white px-2 py-1.5 text-sm text-stone-800"
             >
               <option value="">Latest report</option>
               {history.map((h) => (
@@ -93,7 +93,7 @@ export default function ReportPage() {
           {report?.status === 'ready' && (
             <button
               onClick={() => window.print()}
-              className="py-1 px-3 text-sm font-medium rounded-md text-white bg-gray-700 hover:bg-gray-800"
+              className="rounded bg-stone-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-stone-700"
             >
               Print / Save PDF
             </button>
@@ -101,24 +101,24 @@ export default function ReportPage() {
         </div>
       </div>
 
-      {loading && <p className="text-gray-500">Loading report...</p>}
+      {loading && <p className="text-stone-500">Loading report...</p>}
 
       {!loading && error && (
-        <div className="bg-white p-6 rounded-lg shadow text-gray-700">
+        <div className="rounded border border-stone-200 bg-white p-6 text-stone-700">
           <p className="mb-3">{error}</p>
-          <Link href="/dashboard" className="text-blue-600 hover:underline">Go back to the dashboard</Link>
+          <Link href="/dashboard" className="font-medium text-orange-600 hover:underline">Go back to the dashboard</Link>
         </div>
       )}
 
       {!loading && report && (
-        <article className="bg-white p-6 sm:p-10 rounded-lg shadow print:shadow-none">
-          <p className="text-center text-sm font-semibold text-gray-500 uppercase tracking-wide">AFRS_System Summary Report</p>
-          <h1 className="text-3xl font-bold text-center text-gray-900 mt-2">{report.product_name}</h1>
-          <p className="text-center text-sm text-gray-500 mt-1 mb-8">Generated on: {formatDate(report.created_at)}</p>
+        <article className="rounded border border-stone-200 bg-white p-6 sm:p-12 print:border-0">
+          <p className="text-center text-xs font-bold uppercase tracking-[0.14em] text-orange-600">AFRS_System Summary Report</p>
+          <h1 className="font-display mt-3 text-center text-4xl text-stone-900">{report.product_name}</h1>
+          <p className="mt-2 mb-10 text-center text-sm text-stone-500">Generated on: {formatDate(report.created_at)}</p>
 
           {report.status === 'generating' && (
-            <div className="flex items-center justify-center gap-3 py-10 text-gray-600">
-              <svg className="animate-spin h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <div className="flex items-center justify-center gap-3 py-10 text-stone-600">
+              <svg className="animate-spin h-5 w-5 text-orange-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
               </svg>
@@ -132,7 +132,7 @@ export default function ReportPage() {
 
           {report.status === 'ready' && report.sections && Object.entries(report.sections).map(([title, content]) => (
             <section key={title} className="mb-8">
-              <h2 className="text-xl font-bold text-gray-900 border-b border-gray-200 pb-2 mb-3">{title}</h2>
+              <h2 className="font-display mb-3 border-b border-stone-200 pb-2 text-2xl text-stone-900">{title}</h2>
               <MarkdownText text={content} />
             </section>
           ))}

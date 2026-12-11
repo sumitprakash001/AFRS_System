@@ -118,3 +118,20 @@ export const listReports = async (productId: number, token: string): Promise<Rep
   });
   return response.data;
 };
+
+
+// --- Dashboard Stats ---
+
+export interface StatsResponse {
+  products: number;
+  comments: number | null; // null if the feedback database could not be reached
+  reports: number;
+  last_report_at?: string | null;
+}
+
+export const getStats = async (token: string): Promise<StatsResponse> => {
+  const response = await apiClient.get<StatsResponse>('/stats', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};

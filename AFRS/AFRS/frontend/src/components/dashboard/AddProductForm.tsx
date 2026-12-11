@@ -83,9 +83,9 @@ export default function AddProductForm({ onProductAdded }: AddProductFormProps) 
   };
 
   const inputClass =
-    "block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200";
-  const labelClass = "block text-sm font-medium text-slate-800 mb-1.5";
-  const hintClass = "font-normal text-slate-500";
+    "block w-full rounded border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100";
+  const labelClass = "block text-sm font-semibold text-stone-800 mb-1.5";
+  const hintClass = "font-normal text-stone-500";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
@@ -147,13 +147,13 @@ export default function AddProductForm({ onProductAdded }: AddProductFormProps) 
         </div>
       </div>
 
-      {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       <div className="flex justify-end">
         <button
           type="submit"
           disabled={isLoading}
-          className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isLoading ? 'Adding...' : 'Add product'}
         </button>
