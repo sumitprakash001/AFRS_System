@@ -16,9 +16,11 @@ def _get_video_ids(youtube, query: str, max_results: int):
     response = request.execute()
     return [item['id']['videoId'] for item in response.get('items', [])]
 
-def _get_comments(youtube, video_id: str, keywords: list):
-    """Fetches comments for a video that match specific keywords."""
-    matching_comments = []
+def _get_comments(youtube, video_id: str, keywords: list, max_comments: int = 300):
+    """Fetches up to max_comments comments for a video.
+    Returns (matching, others): comments that contain a keyword, and the rest."""
+    matching, others = [], []
+    fetched = 0
     try:
         request = youtube.commentThreads().list(
             part="snippet",
@@ -32,24 +34,27 @@ def _get_comments(youtube, video_id: str, keywords: list):
             for item in response['items']:
                 comment = item['snippet']['topLevelComment']['snippet']
                 comment_text = comment['textDisplay']
-                
-                if not keywords or any(keyword.lower() in comment_text.lower() for keyword in keywords):
-                    matching_comments.append({
-                        "source": "YouTube Comment",
-                        "source_id": f"yt_comment_{item['id']}",
-                        "content": comment_text,
-                        "created_at": comment['publishedAt']
-                    })
+                entry = {
+                    "source": "YouTube Comment",
+                    "source_id": f"yt_comment_{item['id']}",
+                    "content": comment_text,
+                    "created_at": comment['publishedAt']
+                }
+                if not keywords or any(k.lower() in comment_text.lower() for k in keywords):
+                    matching.append(entry)
+                else:
+                    others.append(entry)
+            fetched += len(response['items'])
 
-            if 'nextPageToken' in response:
+            if 'nextPageToken' in response and fetched < max_comments:
                 request = youtube.commentThreads().list_next(request, response)
                 response = request.execute()
             else:
                 break
     except Exception as e:
         print(f"Could not retrieve comments for video {video_id}: {e}")
-        
-    return matching_comments
+
+    return matching, others
 
 def scrape_youtube(query: str, keywords: list, max_videos: int = 10):
     """Main function to scrape YouTube video comments."""
@@ -65,11 +70,22 @@ def scrape_youtube(query: str, keywords: list, max_videos: int = 10):
     video_ids = _get_video_ids(youtube, query, max_videos)
     print(f"Found {len(video_ids)} videos. Now fetching comments...")
     
-    all_feedback = []
+    matching, others = [], []
     for video_id in video_ids:
-            
-        comments = _get_comments(youtube, video_id, keywords)
-        all_feedback.extend(comments)
+        m, o = _get_comments(youtube, video_id, keywords)
+        matching.extend(m)
+        others.extend(o)
 
-    print(f" YouTube scraping complete. Found {len(all_feedback)} total comments.")
+    print(f" {len(matching)} comments contain your keywords {keywords}; {len(others)} other comments found.")
+
+    # Keywords should focus the data, not leave it almost empty.
+    # If few comments match, also keep the other comments from these videos.
+    MIN_COMMENTS = 50
+    if len(matching) >= MIN_COMMENTS:
+        all_feedback = matching
+    else:
+        print(f" Fewer than {MIN_COMMENTS} keyword matches, so all comments from these videos are kept.")
+        all_feedback = matching + others
+
+    print(f" YouTube scraping complete. Keeping {len(all_feedback)} comments.")
     return all_feedback
