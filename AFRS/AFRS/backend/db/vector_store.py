@@ -3,9 +3,9 @@ import time
 import uuid
 from typing import List, Dict, Optional
 from qdrant_client import QdrantClient, models
-from ..pipeline.embeddings import get_embedding, model as embedding_model
+from ..pipeline.embeddings import get_embedding, embed_many, EMBEDDING_DIMENSION
 
-dimension = embedding_model.get_sentence_embedding_dimension()
+dimension = EMBEDDING_DIMENSION
 if not isinstance(dimension, int):
     raise ValueError("Could not determine the embedding dimension from the model.")
 VECTOR_DIMENSION: int = dimension
@@ -130,7 +130,7 @@ class QdrantDB:
             
         # 2. Embed all contents in a single, fast batch
         print(f"Generating {len(contents_to_embed)} embeddings...")
-        vectors = embedding_model.encode(contents_to_embed).tolist()
+        vectors = embed_many(contents_to_embed)
         
         # 3. Create PointStructs
         for item, vector in zip(valid_items, vectors):

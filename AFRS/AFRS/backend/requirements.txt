@@ -1,7 +1,7 @@
 # --- Core Data & ML ---
 numpy
 pandas
-sentence-transformers
+fastembed  # embeddings without PyTorch (small enough for free hosting)
 huggingface-hub
 vaderSentiment==3.3.2 # Keeping pinned version
 
@@ -12,6 +12,7 @@ uvicorn[standard]
 # --- Database & Vector DB ---
 sqlalchemy
 pymysql
+psycopg[binary]  # PostgreSQL (e.g. Neon) for the online version
 cryptography  # needed by pymysql for MySQL 8 / cloud (Aiven) auth
 qdrant-client>=1.10
 

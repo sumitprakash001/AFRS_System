@@ -23,6 +23,7 @@ from backend.llm.engine import InsightEngine
 from backend.pipeline.tasks import run_full_ingest_task
 from backend.reports.report_gen import generate_and_email_report_task
 from backend.api import schemas
+from backend.celery_app import run_task
 from backend.api.auth import get_current_user_id, get_user_email
 
 REDIS_URL = os.getenv("CELERY_BROKER_URL")
@@ -30,7 +31,8 @@ if not REDIS_URL:
     print("Warning: CELERY_BROKER_URL not set. Rate limiting will use in-memory storage.")
     
 # Use the user's IP address as the key for the limiter
-limiter = Limiter(key_func=get_remote_address, storage_uri=REDIS_URL, default_limits=["100/minute"])
+_limiter_storage = REDIS_URL if REDIS_URL and not REDIS_URL.startswith("memory") else "memory://"
+limiter = Limiter(key_func=get_remote_address, storage_uri=_limiter_storage, default_limits=["100/minute"])
 
 # Create database tables if they don't exist
 models.Base.metadata.create_all(bind=engine)
@@ -38,11 +40,12 @@ models.Base.metadata.create_all(bind=engine)
 # Create a single instance of the InsightEngine
 insight_engine = InsightEngine()
 
+# Website addresses allowed to call this API.
+# Online: set FRONTEND_URL, e.g. https://afrs-system.vercel.app (comma-separate several)
 origins = [
     "http://localhost:3000", # Default Next.js port
     "http://localhost:3001", # Port currently in use
-    # Add frontend deployment URL later
-]
+] + [u.strip().rstrip("/") for u in os.getenv("FRONTEND_URL", "").split(",") if u.strip()]
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -130,6 +133,12 @@ async def create_product(
     db.commit()
     db.refresh(new_product)
     return new_product
+
+@app.get("/health")
+async def health():
+    """Simple check used by the hosting service to see the API is up."""
+    return {"status": "ok"}
+
 
 @app.get("/stats")
 @limiter.limit("60/minute")
@@ -311,7 +320,7 @@ async def trigger_ingestion(
     if not product:
         raise HTTPException(status_code=404, detail="Product not found or access denied")
 
-    run_full_ingest_task.delay(product_id)
+    run_task(run_full_ingest_task, product_id=product_id)
     return {
         "status": "queued",
         "message": f"Ingestion task for product {product_id} has been queued."
@@ -376,7 +385,7 @@ async def email_product_report(
     db.commit()
     db.refresh(report)
 
-    generate_and_email_report_task.delay(
+    run_task(generate_and_email_report_task, 
         product_id=product_id,
         recipient_email=recipient,
         product_name=str(product.name),
