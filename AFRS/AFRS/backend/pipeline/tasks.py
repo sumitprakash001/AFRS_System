@@ -77,7 +77,8 @@ def run_full_ingest_task(product_id: int):
                 scrape_youtube(
                     query=query,
                     keywords=config.youtube_keywords,
-                    max_videos=15 # Reduced from 30 for faster testing, adjust as needed
+                    max_videos=15,
+                    product_name=str(product.name)
                 )
             )
 
@@ -102,6 +103,10 @@ def run_full_ingest_task(product_id: int):
         )
         print(f"\n--- Data Collection Complete: Found {len(all_feedback)} total items from all sources ---")
         if all_feedback:
+            # Fresh data found: replace this product's old comments so stale or
+            # off-topic comments from earlier scrapes don't stay in the reports.
+            print(f"Replacing previously saved comments for product {product_id}...")
+            qdrant_client.delete_product_data(product_id)
             process_and_store(all_feedback, product_id, qdrant_client)
         else:
             print("No feedback items collected from any source.")

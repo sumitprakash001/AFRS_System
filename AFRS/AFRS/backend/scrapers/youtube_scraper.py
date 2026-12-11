@@ -1,20 +1,61 @@
 import os
+import re
 import googleapiclient.discovery
 from datetime import datetime
 
 YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY")
 
-def _get_video_ids(youtube, query: str, max_results: int):
-    """Finds the top video IDs for a given search query."""
+STOP_WORDS = {"the", "and", "for", "with", "new", "best", "review", "reviews", "unboxing", "vs"}
+
+
+def _name_tokens(name: str) -> list:
+    """Important words of a product name, e.g. 'Oppo Enco Buds3 Pro' -> ['oppo','enco','buds3','pro']."""
+    words = re.findall(r"[a-z0-9]+", name.lower())
+    return [w for w in words if len(w) > 1 and w not in STOP_WORDS]
+
+
+def _relevance(text: str, tokens: list) -> float:
+    """Share of the product-name words that appear in the text (0.0 - 1.0).
+    Also matches joined words, e.g. 'bold fit' matches 'Boldfit'."""
+    if not tokens:
+        return 1.0
+    low = text.lower()
+    joined = re.sub(r"[^a-z0-9]", "", low)
+    hits = sum(1 for t in tokens if t in low or t in joined)
+    return hits / len(tokens)
+
+
+def _get_video_ids(youtube, query: str, max_results: int, product_name: str = None):
+    """Finds videos about the product. Only keeps videos whose title or
+    description mentions enough of the product name."""
+    search_q = query if "review" in query.lower() else f"{query} review"
     request = youtube.search().list(
         part="snippet",
-        q=query,
+        q=search_q,
         type="video",
         order="relevance",
-        maxResults=max_results
+        maxResults=min(50, max_results * 3)  # fetch extra, then keep the relevant ones
     )
     response = request.execute()
-    return [item['id']['videoId'] for item in response.get('items', [])]
+    items = response.get('items', [])
+
+    tokens = _name_tokens(product_name or query)
+    # Need at least half of the product-name words (and at least 2 if the name has 2+ words)
+    needed = max(0.5, min(1.0, 2 / len(tokens))) if len(tokens) >= 2 else 1.0
+
+    relevant = []
+    for item in items:
+        snippet = item.get('snippet', {})
+        text = f"{snippet.get('title', '')} {snippet.get('description', '')}"
+        score = _relevance(text, tokens)
+        if score >= needed:
+            relevant.append(item['id']['videoId'])
+        else:
+            print(f"  Skipping unrelated video: {snippet.get('title', '')[:70]}")
+
+    print(f" {len(relevant)} of {len(items)} videos are about '{product_name or query}'.")
+    return relevant[:max_results]
+
 
 def _get_comments(youtube, video_id: str, keywords: list, max_comments: int = 300):
     """Fetches up to max_comments comments for a video.
@@ -56,7 +97,7 @@ def _get_comments(youtube, video_id: str, keywords: list, max_comments: int = 30
 
     return matching, others
 
-def scrape_youtube(query: str, keywords: list, max_videos: int = 10):
+def scrape_youtube(query: str, keywords: list, max_videos: int = 10, product_name: str = None):
     """Main function to scrape YouTube video comments."""
     if not YOUTUBE_API_KEY:
         print("YouTube API key not found. Skipping YouTube scraping.")
@@ -67,8 +108,11 @@ def scrape_youtube(query: str, keywords: list, max_videos: int = 10):
     )
     
     print(f" Finding top {max_videos} YouTube videos for query: '{query}'...")
-    video_ids = _get_video_ids(youtube, query, max_videos)
+    video_ids = _get_video_ids(youtube, query, max_videos, product_name)
     print(f"Found {len(video_ids)} videos. Now fetching comments...")
+    if not video_ids:
+        print(" No YouTube videos about this product were found. Try a shorter or more common product name.")
+        return []
     
     matching, others = [], []
     for video_id in video_ids:

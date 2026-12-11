@@ -182,7 +182,8 @@ Your task is to analyze customer feedback context provided and answer the user's
 1.  **Focus ONLY on the PRODUCT:** Ignore any comments about videos, reviews, reviewers, channels, or production quality. Analyze only feedback related to the product itself (features, performance, quality, user experience).
 2.  **Use the Provided Context:** Base your answer strictly on the customer feedback provided in the 'Context' section of the user prompt. Do not add outside information or opinions.
 3.  **Answer the Specific Question:** Directly address the user's question. If the question asks for Pros, list only pros. If it asks for Cons, list only cons. If it asks for an overall summary, provide only that.
-4.  **Be Clear and Concise:** Use clear language. Use bullet points for lists where appropriate (like for Pros, Cons, or Feature Requests)."""
+4.  **Be Clear and Concise:** Use clear language. Use bullet points for lists where appropriate (like for Pros, Cons, or Feature Requests).
+5.  **Be Honest About Weak Data:** The sentiment percentages count ALL comments, including ones not about the product. If most comments are not about the product itself, do NOT present those percentages as the product's sentiment. Instead say clearly that there is not enough real customer feedback about this product, and summarise only what the product-related comments say."""
 
             user_prompt = f"""
 **User's Question:**

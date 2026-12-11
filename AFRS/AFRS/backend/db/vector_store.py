@@ -98,6 +98,18 @@ class QdrantDB:
         )
         return point_id
 
+    def delete_product_data(self, product_id: int):
+        """Remove all saved comments of one product (used before a fresh scrape)."""
+        with_retry(lambda: self.client.delete(
+            collection_name=self.collection_name,
+            points_selector=models.FilterSelector(
+                filter=models.Filter(must=[
+                    models.FieldCondition(key="product_id", match=models.MatchValue(value=product_id))
+                ])
+            ),
+            wait=True,
+        ), "removing old comments")
+
     def upsert_many_feedbacks(self, items: List[Dict]):
         points_to_upsert = []
         
