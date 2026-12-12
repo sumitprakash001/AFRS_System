@@ -8,6 +8,7 @@ from fastapi import FastAPI, Depends, HTTPException, status, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from qdrant_client import models as models_qdrant
 from typing import List, Optional
 
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -22,6 +23,7 @@ from backend.llm.engine import InsightEngine
 from backend.pipeline.tasks import run_full_ingest_task
 from backend.reports.report_gen import generate_and_email_report_task
 from backend.api import schemas
+from backend.celery_app import run_task
 from backend.api.auth import get_current_user_id, get_user_email
 
 REDIS_URL = os.getenv("CELERY_BROKER_URL")
@@ -29,7 +31,8 @@ if not REDIS_URL:
     print("Warning: CELERY_BROKER_URL not set. Rate limiting will use in-memory storage.")
     
 # Use the user's IP address as the key for the limiter
-limiter = Limiter(key_func=get_remote_address, storage_uri=REDIS_URL, default_limits=["100/minute"])
+_limiter_storage = REDIS_URL if REDIS_URL and not REDIS_URL.startswith("memory") else "memory://"
+limiter = Limiter(key_func=get_remote_address, storage_uri=_limiter_storage, default_limits=["100/minute"])
 
 # Create database tables if they don't exist
 models.Base.metadata.create_all(bind=engine)
@@ -37,11 +40,12 @@ models.Base.metadata.create_all(bind=engine)
 # Create a single instance of the InsightEngine
 insight_engine = InsightEngine()
 
+# Website addresses allowed to call this API.
+# Online: set FRONTEND_URL, e.g. https://afrs-system.vercel.app (comma-separate several)
 origins = [
     "http://localhost:3000", # Default Next.js port
     "http://localhost:3001", # Port currently in use
-    # Add frontend deployment URL later
-]
+] + [u.strip().rstrip("/") for u in os.getenv("FRONTEND_URL", "").split(",") if u.strip()]
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -129,6 +133,48 @@ async def create_product(
     db.commit()
     db.refresh(new_product)
     return new_product
+
+@app.get("/health")
+async def health():
+    """Simple check used by the hosting service to see the API is up."""
+    return {"status": "ok"}
+
+
+@app.get("/stats")
+@limiter.limit("60/minute")
+async def get_stats(
+    request: Request,
+    db: Session = Depends(get_db),
+    owner_id: str = Depends(get_current_user_id)
+):
+    """Numbers for the dashboard: products, saved comments and reports."""
+    product_ids = [p.id for p in db.query(models.Product.id).filter(models.Product.owner_id == owner_id).all()]
+
+    reports_q = db.query(models.Report).filter(models.Report.product_id.in_(product_ids)) if product_ids else None
+    reports_count = reports_q.count() if reports_q is not None else 0
+    last_report = reports_q.order_by(models.Report.id.desc()).first() if reports_q is not None else None
+
+    comments = 0
+    if product_ids:
+        try:
+            comments = insight_engine.qdrant_client.count(
+                collection_name=insight_engine.collection_name,
+                count_filter=models_qdrant.Filter(must=[
+                    models_qdrant.FieldCondition(key="product_id", match=models_qdrant.MatchAny(any=product_ids))
+                ]),
+                exact=True,
+            ).count
+        except Exception as e:
+            print(f"Could not count comments in Qdrant: {e}")
+            comments = None  # shown as "—" on the website
+
+    return {
+        "products": len(product_ids),
+        "comments": comments,
+        "reports": reports_count,
+        "last_report_at": last_report.created_at if last_report else None,
+    }
+
 
 @app.get("/products", response_model=List[schemas.Product])
 @limiter.limit("60/minute")
@@ -231,6 +277,27 @@ async def delete_product(
     if db_product is None:
         raise HTTPException(status_code=404, detail="Product not found or access denied")
 
+    # Also remove this product's scraped comments, so a new product that
+    # later gets the same ID does not show this product's data.
+    try:
+        insight_engine.qdrant_client.delete(
+            collection_name=insight_engine.collection_name,
+            points_selector=models_qdrant.FilterSelector(
+                filter=models_qdrant.Filter(must=[
+                    models_qdrant.FieldCondition(
+                        key="product_id",
+                        match=models_qdrant.MatchValue(value=product_id)
+                    )
+                ])
+            ),
+        )
+    except Exception as e:
+        print(f"Could not delete Qdrant data for product {product_id}: {e}")
+        raise HTTPException(
+            status_code=503,
+            detail="Could not reach the feedback database to delete this product's data. Check your internet and try again."
+        )
+
     db.delete(db_product)
     db.commit()
     return None
@@ -253,7 +320,7 @@ async def trigger_ingestion(
     if not product:
         raise HTTPException(status_code=404, detail="Product not found or access denied")
 
-    run_full_ingest_task.delay(product_id)
+    run_task(run_full_ingest_task, product_id=product_id)
     return {
         "status": "queued",
         "message": f"Ingestion task for product {product_id} has been queued."
@@ -313,10 +380,93 @@ async def email_product_report(
     if not recipient:
         raise HTTPException(status_code=500, detail="Server recipient email not configured.")
 
-    generate_and_email_report_task.delay(
+    report = models.Report(product_id=product_id, status="generating")
+    db.add(report)
+    db.commit()
+    db.refresh(report)
+
+    run_task(generate_and_email_report_task, 
         product_id=product_id,
         recipient_email=recipient,
-        product_name=str(product.name)
+        product_name=str(product.name),
+        report_id=report.id
     )
 
-    return {"message": "Report generation task queued. It will be sent to the configured email shortly."}
+    return {
+        "status": "queued",
+        "report_id": report.id,
+        "message": "Report generation started. You can view it on the website or wait for the email."
+    }
+
+
+# --- Report Viewing Endpoints ---
+
+def _get_owned_product(db: Session, product_id: int, owner_id: str):
+    product = db.query(models.Product).filter(
+        models.Product.id == product_id,
+        models.Product.owner_id == owner_id
+    ).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found or access denied")
+    return product
+
+def _report_out(report: models.Report, product_name: str) -> schemas.Report:
+    return schemas.Report(
+        id=report.id,
+        product_id=report.product_id,
+        status=report.status,
+        created_at=report.created_at,
+        product_name=product_name,
+        sections=report.sections,
+        error=report.error,
+    )
+
+@app.get("/products/{product_id}/reports", response_model=List[schemas.ReportSummary])
+@limiter.limit("60/minute")
+async def list_reports(
+    request: Request,
+    product_id: int,
+    db: Session = Depends(get_db),
+    owner_id: str = Depends(get_current_user_id)
+):
+    """Lists a product's saved reports, newest first."""
+    _get_owned_product(db, product_id, owner_id)
+    return db.query(models.Report).filter(
+        models.Report.product_id == product_id
+    ).order_by(models.Report.id.desc()).limit(20).all()
+
+@app.get("/products/{product_id}/reports/latest", response_model=schemas.Report)
+@limiter.limit("60/minute")
+async def latest_report(
+    request: Request,
+    product_id: int,
+    db: Session = Depends(get_db),
+    owner_id: str = Depends(get_current_user_id)
+):
+    """Returns the newest report for a product."""
+    product = _get_owned_product(db, product_id, owner_id)
+    report = db.query(models.Report).filter(
+        models.Report.product_id == product_id
+    ).order_by(models.Report.id.desc()).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="No report yet. Click 'Generate & Email Report' first.")
+    return _report_out(report, str(product.name))
+
+@app.get("/products/{product_id}/reports/{report_id}", response_model=schemas.Report)
+@limiter.limit("60/minute")
+async def get_report(
+    request: Request,
+    product_id: int,
+    report_id: int,
+    db: Session = Depends(get_db),
+    owner_id: str = Depends(get_current_user_id)
+):
+    """Returns one saved report."""
+    product = _get_owned_product(db, product_id, owner_id)
+    report = db.query(models.Report).filter(
+        models.Report.id == report_id,
+        models.Report.product_id == product_id
+    ).first()
+    if not report:
+        raise HTTPException(status_code=404, detail="Report not found")
+    return _report_out(report, str(product.name))

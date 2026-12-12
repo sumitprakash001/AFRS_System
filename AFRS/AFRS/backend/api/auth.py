@@ -16,8 +16,7 @@ security = HTTPBearer()
 ALLOWED_FRONTEND_ORIGINS = [
     "http://localhost:3000",
     "http://localhost:3001",
-    # Add your production frontend URL here later
-]
+] + [u.strip().rstrip("/") for u in os.getenv("FRONTEND_URL", "").split(",") if u.strip()]
 
 async def get_current_user_id(
     credentials: HTTPAuthorizationCredentials = Depends(security)

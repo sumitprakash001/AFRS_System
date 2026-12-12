@@ -1,4 +1,5 @@
 import os
+import re
 import traceback
 from datetime import datetime
 from fpdf import FPDF
@@ -6,6 +7,52 @@ from fpdf import FPDF
 from backend.llm.engine import InsightEngine
 from backend.reports.email_sender import send_email
 from backend.celery_app import celery
+from backend.db.database import SessionLocal
+from backend.db.models import Report
+
+
+def clean_markdown(text: str) -> str:
+    """Turn the AI's Markdown into text the PDF can show nicely.
+    Keeps **bold** (rendered by fpdf2's markdown mode), removes the rest."""
+    lines = []
+    for line in text.splitlines():
+        line = re.sub(r"^\s*#{1,6}\s*", "", line)          # headings -> plain text
+        line = re.sub(r"^(\s*)[-*]\s+", r"\1• ", line)     # "- item" -> "• item"
+        line = line.replace("__", "").replace("`", "")      # underline/code marks
+        line = re.sub(r"(?<!\*)\*(?!\*)", "", line)         # single * (italics)
+        if line.count("**") % 2:                            # unmatched ** would break bold
+            line = line.replace("**", "")
+        lines.append(line.rstrip())
+    return "\n".join(lines).strip()
+
+
+def _update_report(report_id, **fields):
+    """Save report progress to the database so the website can show it."""
+    if not report_id:
+        return
+    db = SessionLocal()
+    try:
+        report = db.get(Report, report_id)
+        if report:
+            for key, value in fields.items():
+                setattr(report, key, value)
+            db.commit()
+    except Exception as e:
+        print(f"Could not update report {report_id}: {e}")
+    finally:
+        db.close()
+
+
+def report_content_saved(report_id):
+    """True if the report already has its content saved (e.g. only email/PDF failed)."""
+    if not report_id:
+        return None
+    db = SessionLocal()
+    try:
+        report = db.get(Report, report_id)
+        return bool(report and report.status == "ready")
+    finally:
+        db.close()
 
 
 # 📄 Custom PDF class
@@ -17,7 +64,7 @@ class PDF(FPDF):
 
 
 @celery.task
-def generate_and_email_report_task(product_id: int, recipient_email: str, product_name: str):
+def generate_and_email_report_task(product_id: int, recipient_email: str, product_name: str, report_id: int = None):
     print(f"Starting PDF report generation for product: {product_name} (ID: {product_id})...")
     pdf_file = None
 
@@ -51,6 +98,9 @@ def generate_and_email_report_task(product_id: int, recipient_email: str, produc
                 traceback.print_exc()
                 report_content[title] = f"Error generating this section: {e}"
 
+        # 🔹 Save to database -> visible on the website straight away
+        _update_report(report_id, status="ready", sections=report_content)
+
         # 🔹 PDF setup
         pdf = PDF()
 
@@ -76,7 +126,7 @@ def generate_and_email_report_task(product_id: int, recipient_email: str, produc
             pdf.cell(0, 10, title, 0, 1)
 
             pdf.set_font('DejaVu', '', 11)
-            pdf.multi_cell(0, 7, content)
+            pdf.multi_cell(0, 7, clean_markdown(content), markdown=True)
 
             pdf.ln(4)
 
@@ -102,6 +152,8 @@ def generate_and_email_report_task(product_id: int, recipient_email: str, produc
 
     except Exception as e:
         print(f"FATAL ERROR: {e}")
+        if report_content_saved(report_id) is False:
+            _update_report(report_id, status="failed", error=str(e)[:1000])
 
     finally:
         # 🔹 Cleanup

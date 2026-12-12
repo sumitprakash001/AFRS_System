@@ -1,11 +1,20 @@
 // src/middleware.ts
-import { authMiddleware } from "@clerk/nextjs";
-// This default export applies Clerk's authentication logic.
-// By default, it protects all routes that are not part of Clerk's
-// authentication flow or explicitly marked as public.
-export default authMiddleware();
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
+// Pages that need the user to be signed in
+const isProtectedRoute = createRouteMatcher(["/dashboard(.*)"]);
+
+export default clerkMiddleware(async (auth, req) => {
+  if (isProtectedRoute(req)) {
+    await auth.protect();
+  }
+});
 
 export const config = {
-  matcher: ["/((?!_next|.*\\..*).*)"],
+  matcher: [
+    // Skip Next.js internals and static files
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    // Always run for API routes
+    "/(api|trpc)(.*)",
+  ],
 };

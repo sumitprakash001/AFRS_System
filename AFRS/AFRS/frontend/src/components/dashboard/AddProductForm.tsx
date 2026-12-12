@@ -82,82 +82,82 @@ export default function AddProductForm({ onProductAdded }: AddProductFormProps) 
     }
   };
 
+  const inputClass =
+    "block w-full rounded border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 placeholder-stone-400 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100";
+  const labelClass = "block text-sm font-semibold text-stone-800 mb-1.5";
+  const hintClass = "font-normal text-stone-500";
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Product Name Input */}
-      <div>
-        <label htmlFor="productName" className="block text-sm font-medium text-gray-900 mb-1">
-          Product Name
-        </label>
-        <input
-          type="text"
-          id="productName"
-          value={productName}
-          onChange={(e) => setProductName(e.target.value)}
-          required
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 text-gray-900 placeholder-gray-500"
-          placeholder="e.g., Sony WH-1000XM5"
-        />
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <div className="grid gap-5 md:grid-cols-2">
+        <div>
+          <label htmlFor="productName" className={labelClass}>Product name</label>
+          <input
+            type="text"
+            id="productName"
+            value={productName}
+            onChange={(e) => setProductName(e.target.value)}
+            required
+            className={inputClass}
+            placeholder="e.g., Oppo Enco Buds3 Pro"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="searchQuery" className={labelClass}>
+            Search query <span className={hintClass}>(optional)</span>
+          </label>
+          <input
+            type="text"
+            id="searchQuery"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className={inputClass}
+            placeholder="Uses the product name if empty"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="youtubeKeywords" className={labelClass}>
+            YouTube keywords <span className={hintClass}>(comma-separated)</span>
+          </label>
+          <input
+            type="text"
+            id="youtubeKeywords"
+            value={youtubeKeywords}
+            onChange={(e) => setYoutubeKeywords(e.target.value)}
+            required
+            placeholder="e.g., battery, sound, comfort"
+            className={inputClass}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="redditSubreddits" className={labelClass}>
+            Reddit subreddits <span className={hintClass}>(optional, no r/)</span>
+          </label>
+          <input
+            type="text"
+            id="redditSubreddits"
+            value={redditSubreddits}
+            onChange={(e) => setRedditSubreddits(e.target.value)}
+            placeholder="e.g., headphones, earbuds"
+            className={inputClass}
+          />
+        </div>
       </div>
 
-      {/* Search Query Input */}
-      <div>
-        <label htmlFor="searchQuery" className="block text-sm font-medium text-gray-900 mb-1">
-          Search Query (Optional - uses name if blank)
-        </label>
-        <input
-          type="text"
-          id="searchQuery"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 text-gray-900 placeholder-gray-500"
-          placeholder="e.g., Sony WH-1000XM5 review issues"
-        />
+      {error && <p className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="rounded bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-stone-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isLoading ? 'Adding...' : 'Add product'}
+        </button>
       </div>
-
-      {/* YouTube Keywords Input */}
-      <div>
-        <label htmlFor="youtubeKeywords" className="block text-sm font-medium text-gray-900 mb-1">
-          YouTube Keywords (comma-separated)
-        </label>
-        <input
-          type="text"
-          id="youtubeKeywords"
-          value={youtubeKeywords}
-          onChange={(e) => setYoutubeKeywords(e.target.value)}
-          required
-          placeholder="e.g., performance, battery, comfort issue, noise cancelling"
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 text-gray-900 placeholder-gray-500"
-        />
-      </div>
-
-      {/* Reddit Subreddits Input */}
-       <div>
-        <label htmlFor="redditSubreddits" className="block text-sm font-medium text-gray-900 mb-1">
-          Reddit Subreddits (comma-separated [no r/])
-        </label>
-        <input
-          type="text"
-          id="redditSubreddits"
-          value={redditSubreddits}
-          onChange={(e) => setRedditSubreddits(e.target.value)}
-          required
-          placeholder="e.g., headphones, sony, HeadphoneAdvice"
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2 text-gray-900 placeholder-gray-500"
-        />
-      </div>
-
-      {/* Display error message if needed */}
-      {error && <p className="text-red-600 text-sm">{error}</p>}
-
-      {/* Submit Button */}
-      <button
-        type="submit"
-        disabled={isLoading}
-        className="w-full inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-      >
-        {isLoading ? 'Adding...' : 'Add Product'}
-      </button>
     </form>
   );
 }

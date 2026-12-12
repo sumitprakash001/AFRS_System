@@ -55,9 +55,9 @@ def process_and_store(items: list, product_id: int, qdrant: QdrantDB):
 def run_full_ingest_task(product_id: int):
     print(f"--- Starting background ingestion task for product_id: {product_id} ---")
     db: Session = SessionLocal()
-    qdrant_client = QdrantDB()
 
     try:
+        qdrant_client = QdrantDB()
         product = db.query(Product).filter(Product.id == product_id).first()
         if not product or not product.config:
             print(f"Error: Product or config not found for product_id: {product_id}")
@@ -77,7 +77,8 @@ def run_full_ingest_task(product_id: int):
                 scrape_youtube(
                     query=query,
                     keywords=config.youtube_keywords,
-                    max_videos=15 # Reduced from 30 for faster testing, adjust as needed
+                    max_videos=15,
+                    product_name=str(product.name)
                 )
             )
 
@@ -102,11 +103,16 @@ def run_full_ingest_task(product_id: int):
         )
         print(f"\n--- Data Collection Complete: Found {len(all_feedback)} total items from all sources ---")
         if all_feedback:
+            # Fresh data found: replace this product's old comments so stale or
+            # off-topic comments from earlier scrapes don't stay in the reports.
+            print(f"Replacing previously saved comments for product {product_id}...")
+            qdrant_client.delete_product_data(product_id)
             process_and_store(all_feedback, product_id, qdrant_client)
         else:
             print("No feedback items collected from any source.")
+            print("Tip: check your YOUTUBE_API_KEY / SERPAPI_API_KEY, or try a more common product name.")
 
-        print(f"\n Ingestion task for product {product_id} finished successfully.")
+        print(f"\n Ingestion task for product {product_id} finished successfully. Saved {len(all_feedback)} items.")
 
     except Exception as e:
         # Add broader error catching for the whole task

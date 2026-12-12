@@ -1,18 +1,43 @@
 import os
+import time
 import uuid
 from typing import List, Dict, Optional
 from qdrant_client import QdrantClient, models
-from ..pipeline.embeddings import get_embedding, model as embedding_model
+from ..pipeline.embeddings import get_embedding, embed_many, EMBEDDING_DIMENSION
 
-dimension = embedding_model.get_sentence_embedding_dimension()
+dimension = EMBEDDING_DIMENSION
 if not isinstance(dimension, int):
     raise ValueError("Could not determine the embedding dimension from the model.")
 VECTOR_DIMENSION: int = dimension
 
 
-def create_deterministic_id(source: str, external_id: str) -> str:
-    id_string = f"{source}-{external_id}"
+def create_deterministic_id(source: str, external_id: str, product_id=None) -> str:
+    # Include the product so the same comment can belong to several products
+    # (otherwise scraping product B would "steal" comments from product A).
+    id_string = f"{product_id}-{source}-{external_id}" if product_id is not None else f"{source}-{external_id}"
     return str(uuid.uuid5(uuid.NAMESPACE_DNS, id_string))
+
+
+def _is_network_error(e: Exception) -> bool:
+    msg = str(e).lower()
+    return isinstance(e, (ConnectionError, TimeoutError)) or any(k in msg for k in (
+        "getaddrinfo", "connecterror", "connection reset", "connection aborted",
+        "timed out", "timeout", "server disconnected", "remote end closed",
+    ))
+
+
+def with_retry(action, what: str, attempts: int = 4):
+    """Run action(); if the network fails, wait and try again."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return action()
+        except Exception as e:
+            if attempt < attempts and _is_network_error(e):
+                wait = 3 * attempt
+                print(f"Network problem during {what} ({e}). Retrying in {wait}s...")
+                time.sleep(wait)
+                continue
+            raise
 
 class QdrantDB:
     def __init__(self, collection_name: str = "feedback_reviews"):
@@ -27,28 +52,30 @@ class QdrantDB:
         self._initialize_collection()
 
     def _initialize_collection(self):
-        try:
-            self.client.get_collection(collection_name=self.collection_name)
-        except Exception:
-            self.client.recreate_collection(
-                collection_name=self.collection_name,
-                vectors_config=models.VectorParams(
-                    size=VECTOR_DIMENSION,
-                    distance=models.Distance.COSINE
-                ),
-            )
-            # --- ADD THE NEW INDEX HERE ---
-            self.client.create_payload_index(
-                collection_name=self.collection_name,
-                field_name="product_id",
-                field_schema=models.PayloadSchemaType.INTEGER
-            )
-            # --- KEEP THE OLD INDEX AS WELL ---
-            self.client.create_payload_index(
-                collection_name=self.collection_name,
-                field_name="source",
-                field_schema=models.PayloadSchemaType.KEYWORD
-            )
+        # Only create the collection if it really does not exist.
+        # (Never delete it: a short network error must not wipe saved data.)
+        # If Qdrant can't be reached, this raises and the task stops safely.
+        if with_retry(lambda: self.client.collection_exists(collection_name=self.collection_name),
+                      "Qdrant connection check"):
+            return
+        print(f"Creating Qdrant collection '{self.collection_name}'...")
+        self.client.create_collection(
+            collection_name=self.collection_name,
+            vectors_config=models.VectorParams(
+                size=VECTOR_DIMENSION,
+                distance=models.Distance.COSINE
+            ),
+        )
+        self.client.create_payload_index(
+            collection_name=self.collection_name,
+            field_name="product_id",
+            field_schema=models.PayloadSchemaType.INTEGER
+        )
+        self.client.create_payload_index(
+            collection_name=self.collection_name,
+            field_name="source",
+            field_schema=models.PayloadSchemaType.KEYWORD
+        )
 
     def upsert_feedback(self, item: Dict) -> Optional[str]:
         content = item.get("content")
@@ -61,7 +88,7 @@ class QdrantDB:
             print(f"Skipping feedback due to embedding failure: ID {item.get('external_id')}")
             return None
 
-        point_id = create_deterministic_id(item["source"], item["external_id"])
+        point_id = create_deterministic_id(item["source"], item["external_id"], item.get("product_id"))
         self.client.upsert(
             collection_name=self.collection_name,
             points=[
@@ -70,6 +97,18 @@ class QdrantDB:
             wait=True
         )
         return point_id
+
+    def delete_product_data(self, product_id: int):
+        """Remove all saved comments of one product (used before a fresh scrape)."""
+        with_retry(lambda: self.client.delete(
+            collection_name=self.collection_name,
+            points_selector=models.FilterSelector(
+                filter=models.Filter(must=[
+                    models.FieldCondition(key="product_id", match=models.MatchValue(value=product_id))
+                ])
+            ),
+            wait=True,
+        ), "removing old comments")
 
     def upsert_many_feedbacks(self, items: List[Dict]):
         points_to_upsert = []
@@ -91,18 +130,18 @@ class QdrantDB:
             
         # 2. Embed all contents in a single, fast batch
         print(f"Generating {len(contents_to_embed)} embeddings...")
-        vectors = embedding_model.encode(contents_to_embed).tolist()
+        vectors = embed_many(contents_to_embed)
         
         # 3. Create PointStructs
         for item, vector in zip(valid_items, vectors):
-            point_id = create_deterministic_id(item["source"], item["external_id"])
+            point_id = create_deterministic_id(item["source"], item["external_id"], item.get("product_id"))
             point = models.PointStruct(id=point_id, vector=vector, payload=item)
             points_to_upsert.append(point)
             
         # 4. Upsert the batch to Qdrant
         if points_to_upsert:
-            self.client.upsert(
+            with_retry(lambda: self.client.upsert(
                 collection_name=self.collection_name,
                 points=points_to_upsert,
                 wait=True
-            )
+            ), "saving comments to Qdrant")
