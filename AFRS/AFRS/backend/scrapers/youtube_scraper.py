@@ -109,6 +109,11 @@ def scrape_youtube(query: str, keywords: list, max_videos: int = 10, product_nam
     
     print(f" Finding top {max_videos} YouTube videos for query: '{query}'...")
     video_ids = _get_video_ids(youtube, query, max_videos, product_name)
+    # If a custom search query found nothing about the product (e.g. it held
+    # keywords instead of a product name), search for the product name instead.
+    if not video_ids and product_name and query.strip().lower() != product_name.strip().lower():
+        print(f" Nothing found for '{query}'. Searching for the product name '{product_name}' instead...")
+        video_ids = _get_video_ids(youtube, product_name, max_videos, product_name)
     print(f"Found {len(video_ids)} videos. Now fetching comments...")
     if not video_ids:
         print(" No YouTube videos about this product were found. Try a shorter or more common product name.")

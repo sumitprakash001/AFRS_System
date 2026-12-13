@@ -105,7 +105,7 @@ export default function AddProductForm({ onProductAdded }: AddProductFormProps) 
 
         <div>
           <label htmlFor="searchQuery" className={labelClass}>
-            Search query <span className={hintClass}>(optional)</span>
+            YouTube search <span className={hintClass}>(optional, what to search for)</span>
           </label>
           <input
             type="text"
@@ -113,7 +113,7 @@ export default function AddProductForm({ onProductAdded }: AddProductFormProps) 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className={inputClass}
-            placeholder="Uses the product name if empty"
+            placeholder="e.g., Oppo Enco Buds3 Pro review (leave empty to use the name)"
           />
         </div>
 
